@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI HomeChef India</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="hero">
+  <nav><span class="brand">🍲 AI HomeChef India</span><span class="tagline">Everyday Indian cooking, made simpler</span></nav>
+  <div class="intro">
+    <p class="eyebrow">YOUR KITCHEN COMPANION</p>
+    <h1>What would you like to cook today?</h1>
+    <p>Find practical Indian recipes, explore ingredients and get simple cooking guidance.</p>
+    <div class="search">
+      <input id="searchInput" placeholder="Search a dish or ingredient (e.g. dosa, potato)" aria-label="Search recipes">
+      <button id="searchButton">Find recipes</button>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="filters">
+    <div><h2>Explore recipes</h2><p class="muted">A starter collection of familiar Indian dishes.</p></div>
+    <select id="dietFilter" aria-label="Filter by diet">
+      <option value="all">All food preferences</option><option value="vegetarian">Vegetarian</option><option value="vegan">Vegan</option>
+    </select>
+  </section>
+  <section id="recipeGrid" class="recipe-grid" aria-live="polite"></section>
+  <section class="assistant panel">
+    <div><p class="eyebrow">COOKING ASSISTANT</p><h2>Not sure what to make?</h2><p class="muted">Tell the demo assistant what ingredients you have or what dish you want to prepare.</p></div>
+    <div class="chat-row"><input id="assistantInput" placeholder="I have rice, onion and peas..." aria-label="Ask cooking assistant"><button id="askButton">Ask</button></div>
+    <p id="assistantReply" class="reply" aria-live="polite">I can suggest dishes from the sample recipe collection.</p>
+  </section>
+  <section class="chef panel">
+    <div><p class="eyebrow">CHEF SUPPORT</p><h2>Need a little extra guidance?</h2><p class="muted">Send a cooking question. In this prototype, the request is only demonstrated locally; no chef is connected.</p></div>
+    <form id="supportForm">
+      <label for="chefQuestion">Your cooking question</label>
+      <textarea id="chefQuestion" rows="3" placeholder="How do I get a crisp dosa?"></textarea>
+      <button type="submit">Submit question</button>
+    </form>
+    <p id="supportReply" class="reply" aria-live="polite"></p>
+  </section>
+</main>
+<footer>AI HomeChef India · Prototype demonstration · Recipes are starter examples; review quantities and food safety before cooking.</footer>
+<script>
+const grid = document.getElementById("recipeGrid");
+async function loadRecipes() {
+  const q = document.getElementById("searchInput").value;
+  const diet = document.getElementById("dietFilter").value;
+  const response = await fetch("/api/recipes?q=" + encodeURIComponent(q) + "&diet=" + encodeURIComponent(diet));
+  const recipes = await response.json();
+  grid.innerHTML = "";
+  if (!recipes.length) { grid.innerHTML = '<p class="muted">No matching recipes in this starter collection. Try another dish or ingredient.</p>'; return; }
+  recipes.forEach(recipe => {
+    const card = document.createElement("article");
+    card.className = "recipe-card";
+    const title = document.createElement("h3"); title.textContent = recipe.name;
+    const meta = document.createElement("p"); meta.className = "meta"; meta.textContent = recipe.region + " · " + recipe.category + " · " + recipe.time;
+    const desc = document.createElement("p"); desc.textContent = recipe.description;
+    const ingredients = document.createElement("p"); ingredients.innerHTML = "<strong>Ingredients:</strong> "; ingredients.append(document.createTextNode(recipe.ingredients.join(", ")));
+    const details = document.createElement("details");
+    const summary = document.createElement("summary"); summary.textContent = "View cooking steps";
+    const list = document.createElement("ol");
+    recipe.steps.forEach(step => { const li = document.createElement("li"); li.textContent = step; list.appendChild(li); });
+    details.append(summary, list); card.append(title, meta, desc, ingredients, details); grid.appendChild(card);
+  });
+}
+document.getElementById("searchButton").addEventListener("click", loadRecipes);
+document.getElementById("searchInput").addEventListener("keydown", e => { if (e.key === "Enter") loadRecipes(); });
+document.getElementById("dietFilter").addEventListener("change", loadRecipes);
+document.getElementById("askButton").addEventListener("click", async () => {
+  const message = document.getElementById("assistantInput").value;
+  const r = await fetch("/api/assistant", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({message})});
+  const data = await r.json(); document.getElementById("assistantReply").textContent = data.reply;
+});
+document.getElementById("supportForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const question = document.getElementById("chefQuestion").value;
+  const r = await fetch("/api/support", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({question})});
+  const data = await r.json(); document.getElementById("supportReply").textContent = data.message;
+});
+loadRecipes();
+</script>
+</body>
+</html>
