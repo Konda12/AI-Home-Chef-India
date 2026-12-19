@@ -1,61 +1,33 @@
 # AI HomeChef India
 
-AI HomeChef India is an early web prototype for discovering Indian recipes and getting basic cooking guidance. Users can search by dish, region or ingredients, view step-by-step methods, and try a simple text assistant.
+A Flask-based Indian recipe discovery site with a live OpenAI cooking assistant and optional Hindsight Cloud memory.
 
-## Features
-- Search the starter recipe collection by dish, region or ingredient.
-- Filter recipes by vegetarian or vegan preference.
-- View recipe descriptions, ingredients and cooking steps.
-- Try a basic ingredient-based assistant.
-- Submit a cooking question to preview the chef-support flow.
+## Render environment variables
+
+Set these in Render → AI-Home-Chef-India → Environment. Never commit secrets.
+
+- `OPENAI_API_KEY`: a newly rotated OpenAI API key
+- `OPENAI_BASE_URL`: leave empty for OpenAI
+- `HOMECOOK_LLM_MODEL`: `gpt-4o-mini`
+- `HINDSIGHT_API_KEY`: a newly rotated Hindsight Cloud API key
+- `HINDSIGHT_BASE_URL`: `https://api.hindsight.ai`
+- `HINDSIGHT_BANK_ID`: `ai home chef india`
+- `HINDSIGHT_TIMEOUT_SECONDS`: `30`
+- `OPENAI_TIMEOUT_SECONDS`: `45`
+- `FLASK_SECRET_KEY`: a long random secret
+
+Hindsight memory is opt-in. Each browser session gets a separate bank derived from the configured bank name, preventing anonymous visitors from recalling another browser's memories. The configured base bank remains the naming root.
 
 ## Run locally
 
-Python 3.10 or newer is recommended.
-
 ```bash
 python -m venv .venv
-```
-
-Activate the environment:
-
-**Windows**
-```powershell
-.venv\Scripts\activate
-```
-
-**macOS / Linux**
-```bash
-source .venv/bin/activate
-```
-
-Install dependencies and start the app:
-
-```bash
 pip install -r requirements.txt
-python app.py
+python -m app
 ```
 
-Open http://127.0.0.1:5000 in your browser.
+The service exposes `/health`, `/api/status`, `/api/recipes`, and `/api/assistant`.
 
-## Run with Docker
+## Safety and limitations
 
-Build the image:
-
-```bash
-docker build -t ai-homechef-india .
-```
-
-Start the app:
-
-```bash
-docker run --rm -p 5000:5000 ai-homechef-india
-```
-
-Then open http://localhost:5000.
-
-## Current prototype limitations
-
-This is a demonstration, not a production AI service. Recipe search and assistant responses use a small local sample dataset and simple text matching; Gemini or another live language model is not connected. The chef-support form demonstrates the intended flow only: it does not connect to a real chef, and no chef credentials are verified. User questions are not stored or routed to a support team.
-
-Before a public launch, add expert-reviewed recipes and quantities, secure accounts, a database, verified chef onboarding, real-time messaging, privacy controls, allergy and dietary safeguards, and appropriate testing.
+AI cooking guidance can be wrong. Check quantities, food safety, and allergy risks. This app does not connect a verified human chef, provide medical advice, or certify dietary safety. Public multi-user production still needs proper account authentication, rate limiting, abuse controls, and privacy review.
