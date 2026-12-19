@@ -12,7 +12,7 @@
   <div class="intro">
     <p class="eyebrow">YOUR KITCHEN COMPANION</p>
     <h1>What would you like to cook today?</h1>
-    <p>Find practical Indian recipes, explore ingredients and get simple cooking guidance.</p>
+    <p>Find practical Indian recipes, explore ingredients and get personalized cooking guidance.</p>
     <div class="search">
       <input id="searchInput" placeholder="Search a dish or ingredient (e.g. dosa, potato)" aria-label="Search recipes">
       <button id="searchButton">Find recipes</button>
@@ -28,12 +28,13 @@
   </section>
   <section id="recipeGrid" class="recipe-grid" aria-live="polite"></section>
   <section class="assistant panel">
-    <div><p class="eyebrow">COOKING ASSISTANT</p><h2>Not sure what to make?</h2><p class="muted">Tell the demo assistant what ingredients you have or what dish you want to prepare.</p></div>
-    <div class="chat-row"><input id="assistantInput" placeholder="I have rice, onion and peas..." aria-label="Ask cooking assistant"><button id="askButton">Ask</button></div>
-    <p id="assistantReply" class="reply" aria-live="polite">I can suggest dishes from the sample recipe collection.</p>
+    <div><p class="eyebrow">LIVE AI COOKING ASSISTANT</p><h2>Not sure what to make?</h2><p class="muted">Ask about ingredients, recipes, substitutions or cooking problems. AI answers require your OpenAI connection.</p></div>
+    <div class="chat-row"><input id="assistantInput" placeholder="I have rice, onion and peas..." aria-label="Ask cooking assistant"><button id="askButton">Ask HomeChef</button></div>
+    <label class="memory-choice"><input id="rememberChoice" type="checkbox"> Remember my cooking preferences for next time (Hindsight Cloud)</label>
+    <p id="assistantReply" class="reply" aria-live="polite">Ask me anything about cooking.</p>
   </section>
   <section class="chef panel">
-    <div><p class="eyebrow">CHEF SUPPORT</p><h2>Need a little extra guidance?</h2><p class="muted">Send a cooking question. In this prototype, the request is only demonstrated locally; no chef is connected.</p></div>
+    <div><p class="eyebrow">CHEF SUPPORT</p><h2>Need a little extra guidance?</h2><p class="muted">The verified-chef messaging service is not connected in this release. Try the AI cooking assistant above for immediate cooking guidance.</p></div>
     <form id="supportForm">
       <label for="chefQuestion">Your cooking question</label>
       <textarea id="chefQuestion" rows="3" placeholder="How do I get a crisp dosa?"></textarea>
@@ -42,7 +43,7 @@
     <p id="supportReply" class="reply" aria-live="polite"></p>
   </section>
 </main>
-<footer>AI HomeChef India · Prototype demonstration · Recipes are starter examples; review quantities and food safety before cooking.</footer>
+<footer>AI HomeChef India · AI answers are generated and may need verification. Check allergies and food safety carefully.</footer>
 <script>
 const grid = document.getElementById("recipeGrid");
 async function loadRecipes() {
@@ -69,11 +70,28 @@ async function loadRecipes() {
 document.getElementById("searchButton").addEventListener("click", loadRecipes);
 document.getElementById("searchInput").addEventListener("keydown", e => { if (e.key === "Enter") loadRecipes(); });
 document.getElementById("dietFilter").addEventListener("change", loadRecipes);
-document.getElementById("askButton").addEventListener("click", async () => {
-  const message = document.getElementById("assistantInput").value;
-  const r = await fetch("/api/assistant", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({message})});
-  const data = await r.json(); document.getElementById("assistantReply").textContent = data.reply;
-});
+async function askHomeChef() {
+  const input = document.getElementById("assistantInput");
+  const reply = document.getElementById("assistantReply");
+  const message = input.value.trim();
+  if (!message) { reply.textContent = "Please enter your ingredients or cooking question."; return; }
+  reply.textContent = "HomeChef is thinking…";
+  document.getElementById("askButton").disabled = true;
+  try {
+    const r = await fetch("/api/assistant", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({message, remember:document.getElementById("rememberChoice").checked})
+    });
+    const data = await r.json();
+    reply.textContent = data.reply + (data.memory_saved ? " · Saved to your private Hindsight memory." : "");
+  } catch (_) {
+    reply.textContent = "Could not reach the server. Please try again.";
+  } finally {
+    document.getElementById("askButton").disabled = false;
+  }
+}
+document.getElementById("askButton").addEventListener("click", askHomeChef);
+document.getElementById("assistantInput").addEventListener("keydown", e => { if (e.key === "Enter") askHomeChef(); });
 document.getElementById("supportForm").addEventListener("submit", async e => {
   e.preventDefault();
   const question = document.getElementById("chefQuestion").value;
