@@ -1,11 +1,29 @@
-from flask import Flask, render_template, request, jsonify
+import os
+import secrets
+from flask import Flask, jsonify, render_template, request, session
 from recipes import RECIPES
+from ai_service import answer_question, integration_status, AssistantConfigurationError
 
 app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=os.getenv("FLASK_SECRET_KEY") or secrets.token_urlsafe(48),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("RENDER", "") == "true",
+    MAX_CONTENT_LENGTH=1 * 1024 * 1024,
+)
 
 @app.get("/")
 def home():
     return render_template("index.html")
+
+@app.get("/health")
+def health():
+    return jsonify({"status": "ok", "service": "ai-homechef-india"})
+
+@app.get("/api/status")
+def status():
+    return jsonify(integration_status())
 
 @app.get("/api/recipes")
 def recipes():
@@ -27,16 +45,29 @@ def recipes():
 @app.post("/api/assistant")
 def assistant():
     data = request.get_json(silent=True) or {}
-    message = str(data.get("message", "")).strip().lower()
+    message = str(data.get("message", "")).strip()
+    remember = data.get("remember") is True
     if not message:
-        return jsonify({"reply": "Tell me a dish name or the ingredients you have at home."})
-    matches = [r for r in RECIPES if message in r["name"].lower() or any(x in message for x in r["ingredients"])]
-    if matches:
-        names = ", ".join(r["name"] for r in matches[:3])
-        return jsonify({"reply": f"You could try {names}. Search the recipe cards below for ingredients and steps."})
-    if any(word in message for word in ["chef", "human", "help", "support"]):
-        return jsonify({"reply": "For personal cooking guidance, use the Chef Support section. The chef contact shown there is a demo placeholder, not a live connection."})
-    return jsonify({"reply": "I’m the HomeChef demo assistant. Tell me what ingredients you have, or search for a dish such as dosa, poha or pulao. This prototype uses a small sample recipe collection; it is not connected to a live AI model yet."})
+        return jsonify({"reply": "Tell me what ingredients you have or what you want to cook."}), 400
+    # A random signed session identifier scopes Hindsight memory to this browser.
+    if "homechef_profile" not in session:
+        session["homechef_profile"] = secrets.token_urlsafe(24)
+    try:
+        result = answer_question(
+            message,
+            user_id=session["homechef_profile"],
+            remember=remember,
+        )
+        return jsonify({
+            "reply": result["answer"],
+            "memory_saved": result["memory_saved"],
+            "memories_used": result["memories_used"],
+        })
+    except AssistantConfigurationError as exc:
+        return jsonify({"reply": str(exc), "error": "configuration"}), 503
+    except Exception:
+        app.logger.exception("AI assistant request failed")
+        return jsonify({"reply": "The cooking assistant is temporarily unavailable. Please try again shortly.", "error": "assistant_unavailable"}), 502
 
 @app.get("/api/chefs")
 def chefs():
@@ -55,4 +86,4 @@ def support():
     return jsonify({"message": "Your question has been captured in this demo. Live messaging with a verified chef is not connected yet."})
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", "5000")))
